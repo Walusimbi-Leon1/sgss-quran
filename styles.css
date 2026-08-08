@@ -1,0 +1,206 @@
+/* SGSS Quran - Global Styles */
+:root {
+    --primary: #1e4d3a;
+    --accent: #0e7a5a;
+    --gold: #c9a227;
+    --bg: #faf8f2;
+    --card-bg: #ffffff;
+    --text: #1a1a1a;
+    --text-light: #555;
+    --border: #ddd6c4;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: 'Georgia', 'Times New Roman', serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+}
+
+/* Header */
+.site-header {
+    background: linear-gradient(135deg, var(--primary), #123526);
+    color: #fff;
+    text-align: center;
+    padding: 2.5rem 1rem;
+    border-bottom: 4px solid var(--gold);
+}
+.site-header h1 { font-size: 2rem; margin-bottom: 0.3rem; }
+.site-header h1 a { color: #fff; text-decoration: none; }
+.site-header .subtitle { font-size: 1rem; opacity: 0.85; font-style: italic; }
+
+/* Navigation tabs in header */
+.nav-tabs {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    flex-wrap: wrap;
+}
+.nav-tab {
+    display: inline-block;
+    padding: 0.4rem 1rem;
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+    text-decoration: none;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    transition: background 0.2s;
+}
+.nav-tab:hover { background: rgba(255,255,255,0.25); }
+.nav-tab.active { background: rgba(255,255,255,0.3); font-weight: bold; }
+
+/* Main container */
+.container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 1.5rem;
+}
+
+/* Download section */
+.download-section {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.5rem;
+    margin: 1rem 0 2rem;
+    text-align: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+.download-section h2 { color: var(--primary); margin-bottom: 0.6rem; }
+.download-info { font-size: 0.9rem; color: var(--text-light); margin-top: 0.8rem; }
+.download-btn {
+    display: inline-block;
+    background: var(--accent);
+    color: #fff;
+    padding: 0.7rem 1.6rem;
+    border-radius: 8px;
+    text-decoration: none;
+    font-weight: bold;
+    transition: background 0.2s;
+}
+.download-btn:hover { background: #0b6349; }
+
+/* Section headers */
+.testament-section { margin: 1.5rem 0; }
+.testament-section h2 {
+    color: var(--primary);
+    border-bottom: 2px solid var(--gold);
+    padding-bottom: 0.4rem;
+    margin-bottom: 1rem;
+    font-size: 1.3rem;
+}
+
+/* Book grid */
+.book-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 0.7rem;
+}
+.book-card {
+    display: block;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: 8px;
+    padding: 0.7rem 0.9rem;
+    color: var(--text);
+    text-decoration: none;
+    font-size: 0.95rem;
+    transition: all 0.2s;
+}
+.book-card:hover {
+    background: #f0f7f2;
+    border-left-color: var(--gold);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+}
+.bnum { color: var(--gold); font-weight: bold; margin-right: 0.3rem; }
+.btransl { display: block; font-size: 0.78rem; color: var(--text-light); }
+
+/* Book page */
+.book-nav {
+    display: flex;
+    gap: 0.5rem;
+    margin: 1rem 0;
+    flex-wrap: wrap;
+}
+.nav-btn {
+    padding: 0.4rem 0.9rem;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    text-decoration: none;
+    color: var(--text);
+    font-size: 0.85rem;
+    transition: background 0.2s;
+}
+.nav-btn:hover { background: #f0f7f2; }
+.home-btn { background: var(--accent); color: #fff; border-color: var(--accent); }
+.home-btn:hover { background: #0b6349; }
+
+.book-header { text-align: center; margin: 1.5rem 0; }
+.book-header h1 { color: var(--primary); font-size: 1.6rem; }
+.book-header .transl { color: var(--text-light); font-size: 1rem; font-style: italic; }
+.badge {
+    display: inline-block;
+    background: var(--primary);
+    color: #fff;
+    padding: 0.25rem 0.9rem;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    margin-top: 0.5rem;
+}
+
+/* Chapter content */
+.chapter {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.6rem 1.8rem;
+    margin: 1rem 0;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+.chapter h2 {
+    color: var(--primary);
+    text-align: center;
+    font-size: 1.3rem;
+    margin-bottom: 1.2rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 1px solid var(--border);
+}
+.verse {
+    margin-bottom: 0.8rem;
+    line-height: 1.8;
+}
+.vnum {
+    display: inline-block;
+    min-width: 1.7rem;
+    height: 1.7rem;
+    line-height: 1.7rem;
+    text-align: center;
+    background: #eef5ef;
+    color: var(--accent);
+    border-radius: 50%;
+    font-size: 0.75rem;
+    font-weight: bold;
+    margin-right: 0.5rem;
+}
+
+/* Footer */
+.site-footer {
+    text-align: center;
+    padding: 1.5rem;
+    color: var(--text-light);
+    font-size: 0.85rem;
+    border-top: 1px solid var(--border);
+    margin-top: 2rem;
+}
+
+/* Responsive */
+@media (max-width: 600px) {
+    .chapter { padding: 1rem 1.1rem; }
+    .book-grid { grid-template-columns: 1fr 1fr; }
+}
