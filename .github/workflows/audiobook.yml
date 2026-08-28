@@ -1,0 +1,155 @@
+name: Audibook Generation
+
+on:
+  schedule:
+    # Once a day at 06:12 UTC — processes ONE book per run, in file order,
+    # then advances the state pointer so the next book runs the following day.
+    - cron: "12 6 * * *"
+  workflow_dispatch:
+
+# ── Sequential per-book audiobook pipeline ───────────────────────────────
+# Reads books/NN-Name.html files in numeric-prefix order, one per day.
+# Each book's verses are rendered to a 128kbps MP3 (af_heart voice,
+# slowed to 85%) and published as its own GitHub release tagged
+# {bookslug}-v1 with asset {bookslug}.mp3.
+# Progress is recorded in audiobook/.state.json (committed to main).
+# ─────────────────────────────────────────────────────────────────────────
+# Secrets needed:
+#   GH_PUSH_TOKEN — PAT with 'repo' scope (checkout + pushing state + releases)
+
+env:
+  VOICE: af_heart
+  SPEED: "0.85"
+  BITRATE: "128k"
+
+jobs:
+  generate-audiobook:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GH_PUSH_TOKEN }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Kokoro + ffmpeg
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install --quiet "kokoro==0.9.4" "numpy<2" scipy 2>&1 | tail -3
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null; fi
+          ffmpeg -version | head -1
+
+      - name: Add scripts dir to PATH helpers
+        id: book
+        run: |
+          mkdir -p scripts audiobook dist
+          # List books/NN-Name.html sorted by the leading numeric prefix.
+          ls books/[0-9]*-*.html 2>/dev/null | sed -E 's#books/##; s#.html##' \
+            | sort -t- -k1 -n > audiobook/booklist.tmp
+          TOTAL=$(wc -l < audiobook/booklist.tmp)
+          STATE="audiobook/.state.json"
+          if [ ! -f "$STATE" ]; then
+            echo '{"currentBook":0,"total":'"$TOTAL"'}' > "$STATE"
+          fi
+          CUR=$(python3 -c 'import json;print(json.load(open("'$STATE'"))["currentBook"])')
+          if [ "$CUR" -ge "$TOTAL" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "All $TOTAL books already have audiobooks — pipeline complete." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          BOOK_LINE=$(sed -n "$((CUR+1))p" audiobook/booklist.tmp)
+          NUM=$(echo "$BOOK_LINE" | cut -d- -f1)
+          TITLE=$(echo "$BOOK_LINE" | cut -d- -f2-)
+          SLUG=$(echo "$TITLE" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-')
+          echo "number=$NUM" >> "$GITHUB_OUTPUT"
+          echo "title=$TITLE" >> "$GITHUB_OUTPUT"
+          echo "slug=$SLUG" >> "$GITHUB_OUTPUT"
+          echo "filename=books/${NUM}-${TITLE}.html" >> "$GITHUB_OUTPUT"
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          echo "Today's book: $TITLE (book #$NUM), slug=$SLUG" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check if audiobook already released for this book
+        if: steps.book.outputs.skip == 'false'
+        id: existing
+        continue-on-error: true
+        run: |
+          TAG="${{ steps.book.outputs.slug }}-v1"
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Extract verses to plain text
+        if: steps.book.outputs.skip == 'false' && steps.existing.outputs.exists != 'true'
+        id: text
+        run: |
+          python3 scripts/gen-book-text.py --input "${{ steps.book.outputs.filename }}" --output audiobook/current.txt
+          WORDS=$(wc -w < audiobook/current.txt | awk '{print $1}')
+          CHAPS=$(grep -cE '^[Cc]hapter ' audiobook/current.txt 2>/dev/null || true)
+          echo "words=$WORDS" >> "$GITHUB_OUTPUT"
+          echo "chapters=$CHAPS" >> "$GITHUB_OUTPUT"
+          echo "Extracted $WORDS words." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Render audiobook (Kokoro-82M)
+        if: steps.book.outputs.skip == 'false' && steps.existing.outputs.exists != 'true'
+        run: |
+          python3 scripts/gen-book-audio.py \
+            --input audiobook/current.txt \
+            --output dist/track.wav \
+            --voice "${{ env.VOICE }}"
+
+      - name: Encode to MP3 @ 85% speed
+        if: steps.book.outputs.skip == 'false' && steps.existing.outputs.exists != 'true'
+        id: encode
+        run: |
+          OUT="dist/${{ steps.book.outputs.slug }}.mp3"
+          ffmpeg -y -i dist/track.wav -af "atempo=${{ env.SPEED }}" -ar 44100 -b:a "${{ env.BITRATE }}" "$OUT" -loglevel warning
+          ls -lh dist/
+          DUR=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$OUT" | awk '{printf "%.1f",$1/60}')
+          echo "duration_min=$DUR" >> "$GITHUB_OUTPUT"
+          echo "Encoded MP3: $OUT ($DUR min)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Generate release notes
+        if: steps.book.outputs.skip == 'false' && steps.existing.outputs.exists != 'true'
+        run: |
+          python3 scripts/gen-book-release.py \
+            --title "${{ steps.book.outputs.title }}" \
+            --book-num "${{ steps.book.outputs.number }}" \
+            --words "${{ steps.text.outputs.words }}" \
+            --duration "${{ steps.encode.outputs.duration_min }}" \
+            --voice "${{ env.VOICE }}" --speed "${{ env.SPEED }}" --bitrate "${{ env.BITRATE }}" \
+            > dist/RELEASE.md
+          cat dist/RELEASE.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish release
+        if: steps.book.outputs.skip == 'false' && steps.existing.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GH_PUSH_TOKEN }}
+        run: |
+          TAG="${{ steps.book.outputs.slug }}-v1"
+          ASSET="dist/${{ steps.book.outputs.slug }}.mp3"
+          gh release create "$TAG" "$ASSET" \
+            --title "Audiobook — ${{ steps.book.outputs.title }} (Book ${{ steps.book.outputs.number }})" \
+            --notes-file dist/RELEASE.md \
+            --repo "${{ github.repository }}"
+
+      - name: Advance state pointer
+        if: steps.book.outputs.skip == 'false' && steps.existing.outputs.exists != 'true'
+        run: |
+          python3 scripts/advance-state.py --state audiobook/.state.json --title "${{ steps.book.outputs.title }}"
+
+      - name: Commit + push state
+        if: steps.book.outputs.skip == 'false' && steps.existing.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GH_PUSH_TOKEN }}
+        run: |
+          git config user.name "SGSS Books Bot"
+          git config user.email "walusimbileon3@gmail.com"
+          git add audiobook/.state.json
+          git commit -m "📖 Advance audiobook state: next book" 2>/dev/null || true
+          git -c "http.https://github.com/.extraheader=" push https://github.com/${{ github.repository }}.git HEAD:main
