@@ -1,10 +1,6 @@
 name: Audibook Generation
 
 on:
-  schedule:
-    # Once a day at 06:12 UTC — processes ONE book per run, in file order,
-    # then advances the state pointer so the next book runs the following day.
-    - cron: "12 6 * * *"
   workflow_dispatch:
 
 # ── Sequential per-book audiobook pipeline ───────────────────────────────
